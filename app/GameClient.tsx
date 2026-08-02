@@ -25,7 +25,9 @@ const POWER = {
 const BOSS_NAMES = ["","VOID TYRANT","DREADNOUGHT","SWARM QUEEN","VORTEX"];
 
 class GalaxyEngine {
-  private ctx:CanvasRenderingContext2D; private atlas=new Image(); private atlas2=new Image(); private atlas3=new Image(); private raf=0; private last=0; private lastHud=0;
+  private ctx:CanvasRenderingContext2D; private atlas=new Image(); private atlas2=new Image(); private atlas3=new Image();
+  private atlas2c:HTMLCanvasElement|null=null; private atlas3c:HTMLCanvasElement|null=null;
+  private raf=0; private last=0; private lastHud=0;
   private w=0; private h=0; private playing=false; private paused=false; private targetX=0; private targetY=0; private left=false; private right=false; private up=false; private down=false;
   private score=0; private wave=0; private lives=3; private combo=1; private comboUntil=0; private bestCombo=1;
   private player={x:0,y:0,w:42,h:48,invulnerableUntil:0,rapidUntil:0,spreadUntil:0,shieldUntil:0};
@@ -35,7 +37,18 @@ class GalaxyEngine {
 
   constructor(private canvas:HTMLCanvasElement, private hud:(h:Hud)=>void, private ended:(score:number,wave:number,combo:number)=>void){
     const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("Canvas unavailable"); this.ctx=ctx;
-    this.atlas.src="/sprite-atlas.png"; this.atlas2.src="/enemies2.png"; this.atlas3.src="/bosses2.png"; this.resize();
+    this.atlas.src="/sprite-atlas.png";
+    // Load enemy/boss sheets and strip white background on load
+    const stripWhite=(img:HTMLImageElement)=>{
+      const oc=document.createElement("canvas");oc.width=img.naturalWidth;oc.height=img.naturalHeight;
+      const ox=oc.getContext("2d")!;ox.drawImage(img,0,0);
+      const d=ox.getImageData(0,0,oc.width,oc.height);
+      for(let i=0;i<d.data.length;i+=4){if(d.data[i]>215&&d.data[i+1]>215&&d.data[i+2]>215)d.data[i+3]=0;}
+      ox.putImageData(d,0,0);return oc;
+    };
+    this.atlas2.onload=()=>{this.atlas2c=stripWhite(this.atlas2);};
+    this.atlas3.onload=()=>{this.atlas3c=stripWhite(this.atlas3);};
+    this.atlas2.src="/enemies2.png"; this.atlas3.src="/bosses2.png"; this.resize();
   }
   start(){
     this.playing=true; this.paused=false; this.score=0;this.wave=0;this.lives=3;this.combo=1;this.bestCombo=1;this.comboUntil=0;
@@ -142,11 +155,11 @@ class GalaxyEngine {
     this.shots.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt});
     this.shots=this.shots.filter(s=>s.y>-30&&s.x>-30&&s.x<this.w+30);
 
-    // update enemy shots — homing missiles steer toward player
+    // update enemy shots — homing missiles steer toward player (lazy tracking, not too OP)
     this.enemyShots.forEach(s=>{
       if(s.homing){
         const dx=this.player.x-s.x,dy=this.player.y-s.y,l=Math.hypot(dx,dy)||1;
-        s.vx+=(dx/l*4.5-s.vx)*.04*dt;s.vy+=(dy/l*4.5-s.vy)*.04*dt;
+        s.vx+=(dx/l*2.8-s.vx)*.018*dt;s.vy+=(dy/l*2.8-s.vy)*.018*dt;
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;
     });
@@ -184,9 +197,9 @@ class GalaxyEngine {
           for(let b=-1;b<=1;b++)this.enemyShots.push({x:e.x+b*20,y:e.y+28,vx:b*.6,vy:5.2,color:"#ff5500"});
           e.shot=Math.max(55,130-this.wave*2)+Math.random()*40;
         } else if(e.type==="phantom"){
-          // homing shot
-          this.enemyShots.push({x:e.x,y:e.y+20,vx:dx/l*2.4,vy:Math.max(3,dy/l*4),homing:true,color:"#44ff88"});
-          e.shot=Math.max(40,100-this.wave*2)+Math.random()*50;
+          // homing shot — slow and lazy tracking, not overpowered
+          this.enemyShots.push({x:e.x,y:e.y+20,vx:dx/l*1.6,vy:Math.max(2,dy/l*2.8),homing:true,color:"#44ff88"});
+          e.shot=Math.max(80,160-this.wave*2)+Math.random()*60;// long cooldown
         } else {
           this.enemyShots.push({x:e.x,y:e.y+20,vx:dx/l*1.6,vy:Math.max(3.8,dy/l*4.6)});
           e.shot=Math.max(32,105-this.wave*2)+Math.random()*55;
@@ -306,23 +319,22 @@ class GalaxyEngine {
     this.hud({score:this.score,wave:this.wave,lives:this.lives,combo:this.combo,powers,boss:this.boss?{hp:this.boss.hp/this.boss.maxHp,phase:this.boss.phase,name:BOSS_NAMES[this.boss.tier]||"BOSS"}:null});
   }
   private sprite(key:string,x:number,y:number,w:number,h=w,rotation=0,alpha=1){if(!this.atlas.complete)return;const [cx,cy]=SPRITES[key],cell=this.atlas.naturalWidth/3;this.ctx.save();this.ctx.translate(x,y);this.ctx.rotate(rotation);this.ctx.globalAlpha=alpha;this.ctx.drawImage(this.atlas,cx*cell,cy*cell,cell,cell,-w/2,-h/2,w,h);this.ctx.restore()}
-  // enemies2.png: 3-wide strip, idx 0=interceptor 1=bomber 2=phantom
-  // bosses2.png:  3-wide strip, idx 0=dreadnought 1=swarmqueen 2=vortex
-  private sprite2(atlas:HTMLImageElement,idx:number,x:number,y:number,w:number,h:number,rotation=0,alpha=1){
-    if(!atlas.complete||!atlas.naturalWidth)return;
-    const sw=atlas.naturalWidth/3,sh=atlas.naturalHeight;
+  // sprite2: draw from a processed (white-stripped) canvas; idx = 0,1,2 for each sprite in 3-wide strip
+  private sprite2(atlasC:HTMLCanvasElement|null,idx:number,x:number,y:number,w:number,h:number,rotation=0,alpha=1){
+    if(!atlasC)return;
+    const sw=atlasC.width/3,sh=atlasC.height;
     this.ctx.save();this.ctx.translate(x,y);this.ctx.rotate(rotation);this.ctx.globalAlpha=alpha;
-    this.ctx.drawImage(atlas,idx*sw,0,sw,sh,-w/2,-h/2,w,h);
+    this.ctx.drawImage(atlasC,idx*sw,0,sw,sh,-w/2,-h/2,w,h);
     this.ctx.restore();
   }
 
   // Draw new enemies using enemies2.png sprite sheet (3-wide horizontal strip)
   private drawEnemySprite(idx:number,x:number,y:number,w:number,h:number,alpha=1,rotation=0){
-    this.sprite2(this.atlas2,idx,x,y,w,h,rotation,alpha);
+    this.sprite2(this.atlas2c,idx,x,y,w,h,rotation,alpha);
   }
   // Draw new bosses using bosses2.png sprite sheet (3-wide horizontal strip)
   private drawBossSprite(idx:number,x:number,y:number,w:number,h:number,rotation=0){
-    this.sprite2(this.atlas3,idx,x,y,w,h,rotation,1);
+    this.sprite2(this.atlas3c,idx,x,y,w,h,rotation,1);
   }
 
   private draw(now:number,dt:number){
