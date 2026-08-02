@@ -155,11 +155,14 @@ class GalaxyEngine {
     this.shots.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt});
     this.shots=this.shots.filter(s=>s.y>-30&&s.x>-30&&s.x<this.w+30);
 
-    // update enemy shots — homing missiles steer toward player (lazy tracking, not too OP)
+    // update enemy shots — homing only within ~90° forward cone, can't U-turn
     this.enemyShots.forEach(s=>{
       if(s.homing){
         const dx=this.player.x-s.x,dy=this.player.y-s.y,l=Math.hypot(dx,dy)||1;
-        s.vx+=(dx/l*2.8-s.vx)*.018*dt;s.vy+=(dy/l*2.8-s.vy)*.018*dt;
+        const speed=Math.hypot(s.vx,s.vy)||1;
+        // dot product: if player is behind bullet (dot<=0), stop homing — fly straight
+        const dot=(s.vx/speed)*(dx/l)+(s.vy/speed)*(dy/l);
+        if(dot>0){s.vx+=(dx/l*2.8-s.vx)*.018*dt;s.vy+=(dy/l*2.8-s.vy)*.018*dt;}
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;
     });
@@ -387,10 +390,7 @@ class GalaxyEngine {
         c.beginPath();c.arc(b.x,b.y,b.w/2+6,0,Math.PI*2);c.stroke();c.shadowBlur=0;
       }
       else this.sprite("boss",b.x,b.y,b.w,b.h); // Void Tyrant
-      // boss hp bar glow outline
-      const bossCol={1:"#ff2e88",2:"#ff4400",3:"#cc44ff",4:"#44aaff"}[b.tier as 1|2|3|4]||"#ff2e88";
-      c.strokeStyle=bossCol;c.lineWidth=1.5;c.shadowColor=bossCol;c.shadowBlur=12;
-      c.strokeRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h);c.shadowBlur=0;
+
     }
     // pickups
     for(const p of this.pickups){c.shadowColor=POWER[p.key].color;c.shadowBlur=18;const size=40+Math.sin(p.spin)*4;this.sprite(p.key,p.x,p.y,size,size,p.spin);c.shadowBlur=0}
