@@ -25,7 +25,7 @@ const POWER = {
 const BOSS_NAMES = ["","VOID TYRANT","DREADNOUGHT","SWARM QUEEN","VORTEX"];
 
 class GalaxyEngine {
-  private ctx:CanvasRenderingContext2D; private atlas=new Image(); private raf=0; private last=0; private lastHud=0;
+  private ctx:CanvasRenderingContext2D; private atlas=new Image(); private atlas2=new Image(); private atlas3=new Image(); private raf=0; private last=0; private lastHud=0;
   private w=0; private h=0; private playing=false; private paused=false; private targetX=0; private targetY=0; private left=false; private right=false; private up=false; private down=false;
   private score=0; private wave=0; private lives=3; private combo=1; private comboUntil=0; private bestCombo=1;
   private player={x:0,y:0,w:42,h:48,invulnerableUntil:0,rapidUntil:0,spreadUntil:0,shieldUntil:0};
@@ -35,7 +35,7 @@ class GalaxyEngine {
 
   constructor(private canvas:HTMLCanvasElement, private hud:(h:Hud)=>void, private ended:(score:number,wave:number,combo:number)=>void){
     const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("Canvas unavailable"); this.ctx=ctx;
-    this.atlas.src="/sprite-atlas.png"; this.resize();
+    this.atlas.src="/sprite-atlas.png"; this.atlas2.src="/enemies2.png"; this.atlas3.src="/bosses2.png"; this.resize();
   }
   start(){
     this.playing=true; this.paused=false; this.score=0;this.wave=0;this.lives=3;this.combo=1;this.bestCombo=1;this.comboUntil=0;
@@ -306,122 +306,23 @@ class GalaxyEngine {
     this.hud({score:this.score,wave:this.wave,lives:this.lives,combo:this.combo,powers,boss:this.boss?{hp:this.boss.hp/this.boss.maxHp,phase:this.boss.phase,name:BOSS_NAMES[this.boss.tier]||"BOSS"}:null});
   }
   private sprite(key:string,x:number,y:number,w:number,h=w,rotation=0,alpha=1){if(!this.atlas.complete)return;const [cx,cy]=SPRITES[key],cell=this.atlas.naturalWidth/3;this.ctx.save();this.ctx.translate(x,y);this.ctx.rotate(rotation);this.ctx.globalAlpha=alpha;this.ctx.drawImage(this.atlas,cx*cell,cy*cell,cell,cell,-w/2,-h/2,w,h);this.ctx.restore()}
-
-  // Procedural drawing for new enemy types
-  private drawInterceptor(x:number,y:number,alpha:number){
-    const c=this.ctx;c.save();c.translate(x,y);c.globalAlpha=alpha;
-    // sleek cyan fighter - swept wings
-    c.fillStyle="#002233";c.beginPath();c.moveTo(0,-22);c.lineTo(-30,14);c.lineTo(-8,6);c.lineTo(0,16);c.lineTo(8,6);c.lineTo(30,14);c.closePath();c.fill();
-    c.fillStyle="#00e8ff";c.beginPath();c.moveTo(0,-22);c.lineTo(-12,8);c.lineTo(0,10);c.lineTo(12,8);c.closePath();c.fill();
-    c.strokeStyle="#00ffdd";c.lineWidth=1.5;c.shadowColor="#00ffdd";c.shadowBlur=8;c.stroke();
-    // engine glow
-    c.fillStyle="#00ffee";c.shadowBlur=12;c.fillRect(-5,10,3,8);c.fillRect(2,10,3,8);
-    c.restore();
-  }
-  private drawBomber(x:number,y:number,alpha:number){
-    const c=this.ctx;c.save();c.translate(x,y);c.globalAlpha=alpha;
-    // wide dark red armoured hull
-    c.fillStyle="#330800";c.beginPath();c.moveTo(-32,-12);c.lineTo(32,-12);c.lineTo(36,4);c.lineTo(20,20);c.lineTo(-20,20);c.lineTo(-36,4);c.closePath();c.fill();
-    c.fillStyle="#cc3300";c.beginPath();c.moveTo(-18,-12);c.lineTo(18,-12);c.lineTo(14,6);c.lineTo(-14,6);c.closePath();c.fill();
-    // bomb bay
-    c.fillStyle="#ff5500";c.shadowColor="#ff5500";c.shadowBlur=14;c.beginPath();c.ellipse(0,16,11,7,0,0,Math.PI*2);c.fill();
-    // wing cannons
-    c.fillStyle="#882200";c.fillRect(-38,0,8,6);c.fillRect(30,0,8,6);
-    c.restore();
-  }
-  private drawPhantom(x:number,y:number,alpha:number,now:number){
-    const c=this.ctx;c.save();c.translate(x,y);c.globalAlpha=alpha*.85;
-    const pulse=.5+.5*Math.sin(now/300);
-    // ghostly alien body
-    c.fillStyle=`rgba(30,200,80,${.6+pulse*.3})`;
-    c.beginPath();c.ellipse(0,0,18,24,0,0,Math.PI*2);c.fill();
-    c.strokeStyle=`rgba(100,255,150,${.5+pulse*.4})`;c.lineWidth=2;
-    c.shadowColor="#44ff88";c.shadowBlur=16+pulse*10;c.stroke();
-    // tendrils
-    for(let i=0;i<4;i++){
-      const a=i*Math.PI/2+now*.002;
-      c.beginPath();c.moveTo(Math.cos(a)*14,Math.sin(a)*14);c.lineTo(Math.cos(a)*28,Math.sin(a)*24);
-      c.strokeStyle=`rgba(80,255,120,${.4+pulse*.3})`;c.lineWidth=1.5;c.shadowBlur=10;c.stroke();
-    }
-    // eye glow
-    c.fillStyle="#aaffcc";c.shadowColor="#aaffcc";c.shadowBlur=20;c.beginPath();c.ellipse(0,-4,5,4,0,0,Math.PI*2);c.fill();
-    c.restore();
+  // enemies2.png: 3-wide strip, idx 0=interceptor 1=bomber 2=phantom
+  // bosses2.png:  3-wide strip, idx 0=dreadnought 1=swarmqueen 2=vortex
+  private sprite2(atlas:HTMLImageElement,idx:number,x:number,y:number,w:number,h:number,rotation=0,alpha=1){
+    if(!atlas.complete||!atlas.naturalWidth)return;
+    const sw=atlas.naturalWidth/3,sh=atlas.naturalHeight;
+    this.ctx.save();this.ctx.translate(x,y);this.ctx.rotate(rotation);this.ctx.globalAlpha=alpha;
+    this.ctx.drawImage(atlas,idx*sw,0,sw,sh,-w/2,-h/2,w,h);
+    this.ctx.restore();
   }
 
-  // Procedural boss drawing
-  private drawDreadnought(x:number,y:number,w:number,h:number,phase:number,now:number){
-    const c=this.ctx;c.save();c.translate(x,y);
-    // massive armoured battleship
-    c.fillStyle="#111418";c.beginPath();c.moveTo(0,-h/2);c.lineTo(-w/2+20,h/3);c.lineTo(-w/2,h/2);c.lineTo(w/2,h/2);c.lineTo(w/2-20,h/3);c.closePath();c.fill();
-    // hull plates
-    c.fillStyle="#1e2530";c.fillRect(-w/3,-h/3,w*.66,h*.55);
-    // red glow core
-    const coreCol=phase===3?"#ff2200":phase===2?"#ff4400":"#ff6600";
-    c.fillStyle=coreCol;c.shadowColor=coreCol;c.shadowBlur=22+Math.sin(now/200)*8;
-    c.beginPath();c.ellipse(0,0,18,14,0,0,Math.PI*2);c.fill();
-    // side cannons
-    c.fillStyle="#0a0e14";for(const sx of[-w/2+8,w/2-8]){c.fillRect(sx-6,h/4-16,12,30);c.fillStyle="#ff4400";c.shadowColor="#ff4400";c.shadowBlur=12;c.beginPath();c.ellipse(sx,h/4+16,7,7,0,0,Math.PI*2);c.fill();c.fillStyle="#0a0e14";}
-    // cockpit window
-    c.fillStyle="#ff220055";c.shadowColor="#ff2200";c.shadowBlur=14;c.beginPath();c.ellipse(0,-h/3,20,12,0,0,Math.PI*2);c.fill();
-    c.restore();
+  // Draw new enemies using enemies2.png sprite sheet (3-wide horizontal strip)
+  private drawEnemySprite(idx:number,x:number,y:number,w:number,h:number,alpha=1,rotation=0){
+    this.sprite2(this.atlas2,idx,x,y,w,h,rotation,alpha);
   }
-  private drawSwarmQueen(x:number,y:number,w:number,h:number,phase:number,now:number){
-    const c=this.ctx;c.save();c.translate(x,y);
-    const pulse=.5+.5*Math.sin(now/220);
-    // organic carapace body
-    c.fillStyle="#1a0030";c.beginPath();c.ellipse(0,0,w/2,h/2,0,0,Math.PI*2);c.fill();
-    c.fillStyle="#6600cc";c.strokeStyle="#aa44ff";c.lineWidth=2;
-    c.shadowColor="#aa44ff";c.shadowBlur=16+pulse*12;c.beginPath();c.ellipse(0,0,w/2-12,h/2-12,0,0,Math.PI*2);c.fill();c.stroke();
-    // limbs
-    for(let i=0;i<6;i++){
-      const a=(i/6)*Math.PI*2+now*.0008;const lx=Math.cos(a)*(w/2-8),ly=Math.sin(a)*(h/2-6);
-      c.beginPath();c.moveTo(lx*.5,ly*.5);c.lineTo(lx,ly);c.quadraticCurveTo(lx*1.4+Math.sin(now*.003+i)*8,ly*1.3,lx*1.6+Math.cos(now*.002+i)*6,ly*1.5);
-      c.strokeStyle=`rgba(180,80,255,${.5+pulse*.4})`;c.lineWidth=3;c.shadowBlur=10;c.stroke();
-    }
-    // glowing core
-    const cCol=phase===3?"#ff44cc":phase===2?"#dd33ff":"#cc44ff";
-    c.fillStyle=cCol;c.shadowColor=cCol;c.shadowBlur=24+pulse*14;
-    c.beginPath();c.ellipse(0,0,16,16,0,0,Math.PI*2);c.fill();
-    // eyes
-    for(const [ex,ey] of [[-20,-12],[20,-12],[0,-28]]){
-      c.fillStyle="#ff88ff";c.shadowColor="#ff44ff";c.shadowBlur=14;c.beginPath();c.ellipse(ex,ey,5,5,0,0,Math.PI*2);c.fill();
-    }
-    c.restore();
-  }
-  private drawVortex(x:number,y:number,w:number,h:number,spin:number,phase:number,now:number){
-    const c=this.ctx;c.save();c.translate(x,y);
-    // spinning storm entity - NOT hexagonal, irregular jagged silhouette
-    c.rotate(spin*.012);
-    const arms=7;
-    c.fillStyle="#001122";c.beginPath();
-    for(let i=0;i<arms*2;i++){
-      const a=(i/arms)*Math.PI;const r=i%2===0?w/2:w/4;
-      i===0?c.moveTo(Math.cos(a)*r,Math.sin(a)*r):c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
-    }
-    c.closePath();c.fill();
-    // electric rings
-    for(let ring=0;ring<3;ring++){
-      const rr=14+ring*18;const electricCol=ring===0?"#88ccff":ring===1?"#4499ff":"#2277ff";
-      c.strokeStyle=electricCol;c.lineWidth=2-ring*.4;c.shadowColor=electricCol;c.shadowBlur=12+ring*6;
-      c.beginPath();c.arc(0,0,rr,0,Math.PI*2);c.stroke();
-    }
-    // lightning arcs
-    c.rotate(-spin*.024);
-    for(let i=0;i<5;i++){
-      const a=(i/5)*Math.PI*2+now*.003;
-      c.beginPath();c.moveTo(0,0);
-      let lx=0,ly=0;
-      for(let seg=0;seg<4;seg++){
-        lx+=Math.cos(a+seg*.3)*(8+Math.random()*8);
-        ly+=Math.sin(a+seg*.3)*(8+Math.random()*8);
-        c.lineTo(lx,ly);
-      }
-      c.strokeStyle=`rgba(100,180,255,${.4+Math.random()*.5})`;c.lineWidth=1.5;c.shadowColor="#44aaff";c.shadowBlur=8;c.stroke();
-    }
-    // core
-    const vortCol=phase===3?"#ff8844":phase===2?"#44aaff":"#88ddff";
-    c.fillStyle=vortCol;c.shadowColor=vortCol;c.shadowBlur=30;c.beginPath();c.arc(0,0,12,0,Math.PI*2);c.fill();
-    c.restore();
+  // Draw new bosses using bosses2.png sprite sheet (3-wide horizontal strip)
+  private drawBossSprite(idx:number,x:number,y:number,w:number,h:number,rotation=0){
+    this.sprite2(this.atlas3,idx,x,y,w,h,rotation,1);
   }
 
   private draw(now:number,dt:number){
@@ -445,9 +346,15 @@ class GalaxyEngine {
     // enemies
     for(const e of this.foes){
       const alpha=e.type==="phantom"?Math.max(.08,e.cloak):.99;
-      if(e.type==="interceptor")this.drawInterceptor(e.x,e.y,alpha);
-      else if(e.type==="bomber")this.drawBomber(e.x,e.y,alpha);
-      else if(e.type==="phantom")this.drawPhantom(e.x,e.y,alpha,now);
+      if(e.type==="interceptor")this.drawEnemySprite(0,e.x,e.y,e.w*1.6,e.h*1.6,alpha);
+      else if(e.type==="bomber")this.drawEnemySprite(1,e.x,e.y,e.w*1.7,e.h*1.7,alpha);
+      else if(e.type==="phantom"){
+        // pulse the alpha for cloak effect on top of sprite
+        const pAlpha=Math.max(.08,e.cloak)*alpha;
+        this.drawEnemySprite(2,e.x,e.y,e.w*1.5,e.h*1.5,pAlpha);
+        // add green glow ring when cloaking
+        if(e.cloak<.7){c.strokeStyle="rgba(68,255,136,0.4)";c.lineWidth=2;c.shadowColor="#44ff88";c.shadowBlur=14;c.beginPath();c.ellipse(e.x,e.y,e.w*.7,e.h*.7,0,0,Math.PI*2);c.stroke();c.shadowBlur=0;}
+      }
       else this.sprite(e.type,e.x,e.y,e.w*1.35,e.h*1.35,e.type==="tank"?Math.PI:0);
       // hp bar for enemies with > 1 max hp
       if(e.maxHp>1&&e.hp<e.maxHp){
@@ -459,11 +366,16 @@ class GalaxyEngine {
     // boss
     if(this.boss){
       const b=this.boss;
-      if(b.tier===2)this.drawDreadnought(b.x,b.y,b.w,b.h,b.phase,now);
-      else if(b.tier===3)this.drawSwarmQueen(b.x,b.y,b.w,b.h,b.phase,now);
-      else if(b.tier===4)this.drawVortex(b.x,b.y,b.w,b.h,b.spin,b.phase,now);
-      else this.sprite("boss",b.x,b.y,b.w,b.h);
-      // boss hp bar glow
+      if(b.tier===2)this.drawBossSprite(0,b.x,b.y,b.w,b.h); // Dreadnought
+      else if(b.tier===3)this.drawBossSprite(1,b.x,b.y,b.w,b.h); // Swarm Queen
+      else if(b.tier===4){// Vortex — slowly spins
+        this.drawBossSprite(2,b.x,b.y,b.w,b.h,b.spin*.01);
+        // electric glow overlay
+        c.strokeStyle="rgba(68,170,255,0.35)";c.lineWidth=3;c.shadowColor="#44aaff";c.shadowBlur=20+Math.sin(now/150)*8;
+        c.beginPath();c.arc(b.x,b.y,b.w/2+6,0,Math.PI*2);c.stroke();c.shadowBlur=0;
+      }
+      else this.sprite("boss",b.x,b.y,b.w,b.h); // Void Tyrant
+      // boss hp bar glow outline
       const bossCol={1:"#ff2e88",2:"#ff4400",3:"#cc44ff",4:"#44aaff"}[b.tier as 1|2|3|4]||"#ff2e88";
       c.strokeStyle=bossCol;c.lineWidth=1.5;c.shadowColor=bossCol;c.shadowBlur=12;
       c.strokeRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h);c.shadowBlur=0;
