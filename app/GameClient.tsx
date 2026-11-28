@@ -155,12 +155,12 @@ class GalaxyEngine {
     this.shots.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt});
     this.shots=this.shots.filter(s=>s.y>-30&&s.x>-30&&s.x<this.w+30);
 
-    // update enemy shots — homing only within ~90° forward cone, can't U-turn
+    // update enemy shots - homing only within ~90° forward cone, can't U-turn
     this.enemyShots.forEach(s=>{
       if(s.homing){
         const dx=this.player.x-s.x,dy=this.player.y-s.y,l=Math.hypot(dx,dy)||1;
         const speed=Math.hypot(s.vx,s.vy)||1;
-        // dot product: if player is behind bullet (dot<=0), stop homing — fly straight
+        // dot product: if player is behind bullet (dot<=0), stop homing - fly straight
         const dot=(s.vx/speed)*(dx/l)+(s.vy/speed)*(dy/l);
         if(dot>0){s.vx+=(dx/l*2.8-s.vx)*.018*dt;s.vy+=(dy/l*2.8-s.vy)*.018*dt;}
       }
@@ -200,7 +200,7 @@ class GalaxyEngine {
           for(let b=-1;b<=1;b++)this.enemyShots.push({x:e.x+b*20,y:e.y+28,vx:b*.6,vy:5.2,color:"#ff5500"});
           e.shot=Math.max(55,130-this.wave*2)+Math.random()*40;
         } else if(e.type==="phantom"){
-          // homing shot — slow and lazy tracking, not overpowered
+          // homing shot - slow and lazy tracking, not overpowered
           this.enemyShots.push({x:e.x,y:e.y+20,vx:dx/l*1.6,vy:Math.max(2,dy/l*2.8),homing:true,color:"#44ff88"});
           e.shot=Math.max(80,160-this.wave*2)+Math.random()*60;// long cooldown
         } else {
@@ -230,12 +230,12 @@ class GalaxyEngine {
     if(b.shot>0)return;
 
     const tier=b.tier;
-    if(tier===1){// Void Tyrant — spread + ring
+    if(tier===1){// Void Tyrant - spread + ring
       if(b.phase===1)for(let i=-2;i<=2;i++)this.enemyShots.push({x:b.x+i*22,y:b.y+42,vx:i*.35,vy:4.4});
       if(b.phase===2){const a=Math.atan2(this.player.y-b.y,this.player.x-b.x);for(let i=-2;i<=2;i++)this.enemyShots.push({x:b.x,y:b.y+35,vx:Math.cos(a+i*.15)*4.4,vy:Math.sin(a+i*.15)*4.4})}
       if(b.phase===3)for(let i=0;i<10;i++){const a=(i/10)*Math.PI*2+now*.001;this.enemyShots.push({x:b.x,y:b.y,vx:Math.cos(a)*3.6,vy:Math.sin(a)*3.6})}
       b.shot=[0,62,44,29][b.phase];
-    } else if(tier===2){// Dreadnought — homing missiles + massive spread
+    } else if(tier===2){// Dreadnought - homing missiles + massive spread
       if(b.phase===1){
         for(let i=-3;i<=3;i++)this.enemyShots.push({x:b.x+i*24,y:b.y+50,vx:i*.28,vy:3.8,color:"#ff4400"});
       }
@@ -249,7 +249,7 @@ class GalaxyEngine {
         for(let i=0;i<8;i++){const a=(i/8)*Math.PI+now*.0005;this.enemyShots.push({x:b.x,y:b.y+30,vx:Math.cos(a)*3.2,vy:Math.sin(a)*3.2+1,color:"#ff4400"})}
       }
       b.shot=[0,55,40,24][b.phase];
-    } else if(tier===3){// Swarm Queen — spawns minions + fan shots
+    } else if(tier===3){// Swarm Queen - spawns minions + fan shots
       if(b.phase===1){
         const a=Math.atan2(this.player.y-b.y,this.player.x-b.x);
         for(let i=-3;i<=3;i++)this.enemyShots.push({x:b.x,y:b.y+40,vx:Math.cos(a+i*.2)*3.8,vy:Math.sin(a+i*.2)*3.8,color:"#cc44ff"});
@@ -266,7 +266,7 @@ class GalaxyEngine {
         for(let i=0;i<12;i++){const a=(i/12)*Math.PI*2;this.enemyShots.push({x:b.x,y:b.y,vx:Math.cos(a)*3.8,vy:Math.sin(a)*3.8,color:"#ff44cc"})}
       }
       b.shot=[0,58,42,26][b.phase];
-    } else if(tier===4){// Vortex — spinning spiral + pull
+    } else if(tier===4){// Vortex - spinning spiral + pull
       const spiralCount=b.phase===3?16:b.phase===2?12:8;
       for(let i=0;i<spiralCount;i++){
         const a=(i/spiralCount)*Math.PI*2+b.spin*.4;
@@ -383,7 +383,7 @@ class GalaxyEngine {
       const b=this.boss;
       if(b.tier===2)this.drawBossSprite(0,b.x,b.y,b.w,b.h); // Dreadnought
       else if(b.tier===3)this.drawBossSprite(1,b.x,b.y,b.w,b.h); // Swarm Queen
-      else if(b.tier===4){// Vortex — slowly spins
+      else if(b.tier===4){// Vortex - slowly spins
         this.drawBossSprite(2,b.x,b.y,b.w,b.h,b.spin*.01);
         // electric glow overlay
         c.strokeStyle="rgba(68,170,255,0.35)";c.lineWidth=3;c.shadowColor="#44aaff";c.shadowBlur=20+Math.sin(now/150)*8;
